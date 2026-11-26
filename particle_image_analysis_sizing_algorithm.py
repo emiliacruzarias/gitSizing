@@ -4,7 +4,7 @@ Created on Tue Nov  3 08:42:54 2026
 
 @author: cre10128
 """
-import numpy as np
+# import numpy as np
 import matplotlib.pyplot as plt
 import matplotlib.gridspec as gridspec
 import os
@@ -23,7 +23,14 @@ from skimage.segmentation import watershed
 from skimage.measure import label, regionprops
 from skimage.color import label2rgb
 
+from skimage.transform import hough_circle, hough_circle_peaks
+from skimage.feature import canny
+from skimage.draw import circle_perimeter
+from skimage.util import img_as_ubyte
+    
+
 ########################### prepare figure ##################################
+plt.style.use('default')
 from matplotlib import rc
 rc('font',**{'family':'serif','serif':['Computer Modern']})
 rc('text', usetex=True)
@@ -67,7 +74,7 @@ gs1 = gridspec.GridSpecFromSubplotSpec(2, 2, subplot_spec=gs[0, 0], wspace=0.1, 
 gs2 = gridspec.GridSpecFromSubplotSpec(1, 2, subplot_spec=gs[0, 1], wspace=0.1, hspace=0.2, width_ratios=[0.05, 0.95])  
 
 ax_dist = fig.add_subplot(gs2[0, 1])
-
+ 
 axins = ax_dist.inset_axes([0.65, 0.65, 0.3, 0.3])
 axins.set_xlabel(r'$c $ [wt\%]')
 axins.set_ylabel(r'Diameter [µm]')
@@ -138,16 +145,14 @@ for i, (filename) in enumerate(dat_files):
     enhanced_edges = exposure.equalize_hist(filtered_image)
     thresh = threshold_li(enhanced_edges)
     binary_objects = enhanced_edges > thresh
-    axs[i].imshow(binary_objects, cmap=plt.cm.gray)
-    
-    ### Hough circle transform and circle fill
-    
-    
+    axs[i].imshow(enhanced_edges, cmap=plt.cm.gray)
+    # axs[i].imshow(binary_objects, cmap=plt.cm.gray)
+
+
     ### watershed segmentation
     ### apply watershed segmentation bounded
     distance = ndi.distance_transform_edt(binary_objects)
-    minimal_lengthscale_detectable = int(0.5*eq_microns[i])
-    coords = peak_local_max(distance, min_distance=minimal_lengthscale_detectable, labels=binary_objects) ### min distance is the minimum lengthscale that can be detected
+    coords = peak_local_max(distance, min_distance=8, labels=binary_objects) ### min distance is the minimum lengthscale that can be detected
     mask = np.zeros(distance.shape, dtype=bool)
     mask[tuple(coords.T)] = True
     markers, _ = ndi.label(mask)
@@ -162,7 +167,7 @@ for i, (filename) in enumerate(dat_files):
         radius = np.sqrt(region.area / np.pi)
         
         # Filter out regions that don't match the target radius size (8 to 52 pixels)
-        if 0.5*eq_microns[i] <= radius <=  max_radius[i] * eq_microns[i]: 
+        if 8 <= radius <=  max_radius[i] * eq_microns[i]: 
             cy, cx = region.centroid
             valid_centers_x.append(cx)
             valid_centers_y.append(cy)
@@ -171,17 +176,17 @@ for i, (filename) in enumerate(dat_files):
     labels_overlay = label2rgb(labels, image=binary_objects, bg_label=0)
 
     
-    # axs[i].imshow(labels_overlay)
+    axs[i].imshow(labels_overlay)
 
-    # axs[i].imshow(filtered_image, cmap=plt.cm.gray)
+    axs[i].imshow(filtered_image, cmap=plt.cm.gray)
 
-    # for cx, cy, r in zip(valid_centers_x, valid_centers_y, valid_radii):
-    #     circle = plt.Circle((cx, cy), r, color='red', fill=False, linewidth=0.5, alpha=0.5)
-    #     axs[i].add_patch(circle)
+    for cx, cy, r in zip(valid_centers_x, valid_centers_y, valid_radii):
+        circle = plt.Circle((cx, cy), r, color='red', fill=False, linewidth=0.5, alpha=0.5)
+        axs[i].add_patch(circle)
     
     
-    ############# plotting the size distribution
-    ### convert radius from pixels to microns!!!
+    ############ plotting the size distribution
+    ## convert radius from pixels to microns!!!
     valid_radii_microns = np.array(valid_radii) / eq_microns[i]
     diameters = 2*valid_radii_microns
     
@@ -216,6 +221,98 @@ ax_dist.legend(framealpha=0)
     
 fig.tight_layout()
 plt.show()    
+
+################### exploring another approach using Open Computer Vision cv2 fro SO ###########
+
+### Source - https://stackoverflow.com/a/58124466
+### Posted by nathancy, modified by community. See post 'Timeline' for change history
+### Retrieved 2026-11-14, License - CC BY-SA 4.0
+
+# import cv2
+# import numpy as np
+# from skimage.feature import peak_local_max
+# from skimage.segmentation import watershed
+# from scipy import ndimage
+# import pandas as pd
+
+
+# ### Load in image, convert to gray scale, and Otsu's threshold
+# image = cv2.imread(r"E:\Semester 5\Experiments\confocal\microgel_concentration_variation_FITC\concentrations\raw\preprocessed\Mg_010_NP4_optical_microscopy_2GB_2CLAHE.tif")
+# edges = cv2.Canny(image, 20, 60)
+
+# fig, axs = plt.subplots(1, 2, figsize=(7, 3.5))
+
+# axs[0].imshow(edges, cmap=plt.cm.gray)
+
+
+# 3. Detect circles using HoughCircles
+# circles = cv2.HoughCircles(
+#     edges,
+#     cv2.HOUGH_GRADIENT,
+#     dp=1,
+#     minDist=10,
+#     param1=50,
+#     param2=30,
+#     minRadius=1,
+#     maxRadius=50,
+# )
+
+# circles = cv2.HoughCircles(edges, cv2.HOUGH_GRADIENT, 1, 20, param1=50, param2=30, minRadius=0, maxRadius=0)
+
+# for x, y, radius in circles[0, :]:
+#     # Draw the center point (replaces cv2.circle with radius 2)
+#     axs[0].plot(x, y, marker='o', color='lime', markersize=5)
+
+#     # Draw the outer circle outline (replaces cv2.circle with detected radius)
+#     circle_patch = plt.Circle(
+#         (x, y), radius, color='magenta', fill=False, linewidth=2
+#     )
+#     axs[0].add_patch(circle_patch)
+
+# flat = pd.Series(image.flatten())
+# axs[1].hist(flat, bins=50)
+# axs[1].set_title('Distribution of pixel values')
+
+# plt.show()
+
+# thresh = cv2.threshold(gray, 0, 255, cv2.THRESH_BINARY_INV + cv2.THRESH_OTSU)[1]
+
+# # Remove small noise by filtering using contour area
+# cnts = cv2.findContours(thresh, cv2.RETR_TREE, cv2.CHAIN_APPROX_SIMPLE)
+# cnts = cnts[0] if len(cnts) == 2 else cnts[1]
+
+# for c in cnts:
+#     if cv2.contourArea(c) < 1000:
+#         cv2.drawContours(thresh,[c], 0, (0,0,0), -1)
+
+# cv2.imshow('thresh', thresh)
+# # Compute Euclidean distance from every binary pixel
+# # to the nearest zero pixel then find peaks
+# distance_map = ndimage.distance_transform_edt(thresh)
+# local_max = peak_local_max(distance_map, min_distance=20, labels=thresh)
+
+# # Perform connected component analysis then apply Watershed
+# markers = ndimage.label(local_max, structure=np.ones((3, 3)))[0]
+# labels = watershed(-distance_map, markers, mask=thresh)
+
+# # Iterate through unique labels
+# for label in np.unique(labels):
+#     if label == 0:
+#         continue
+
+#     # Create a mask
+#     mask = np.zeros(gray.shape, dtype="uint8")
+#     mask[labels == label] = 255
+
+#     # Find contours and determine contour area
+#     cnts = cv2.findContours(mask.copy(), cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
+#     cnts = cnts[0] if len(cnts) == 2 else cnts[1]
+#     c = max(cnts, key=cv2.contourArea)
+#     cv2.drawContours(image, [c], -1, (36,255,12), -1)
+
+# cv2.imshow('image', image)
+# cv2.waitKey(2)
+
 
 
 
