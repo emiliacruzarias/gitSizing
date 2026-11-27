@@ -64,7 +64,7 @@ plt.rcParams.update({
 })
 
 # ############# create figure 
-fig = plt.figure(figsize=(5.5, 2), dpi=300)#, sharex=True, sharey=True)
+fig = plt.figure(figsize=(5.5, 2), dpi=500)#, sharex=True, sharey=True)
 
 gs = gridspec.GridSpec(1, 2, wspace=0.2, width_ratios=[0.5, 0.5]) #, hspace=0.1)   ## main gridspec
 
@@ -224,7 +224,7 @@ for i, (filename) in enumerate(dat_files):
     mu = np.log(scale)  # Mean in log-space (unitless, NOT in µm)
     mean_d = np.exp(mu + 0.5 * shape**2)  # Arithmetic mean in µm
     median_d = scale  # Median (geometric mean) in µm
-    std_d = np.sqrt((np.exp(shape**2) - 1) * np.exp(2 * mu + shape**2))  # Std dev in µm
+    std_d = np.sqrt((np.exp(shape**2) - 1) * np.exp(2 * mu + shape**2))  # Std dev in µm - #shape is sigma of the corrisponding normal distrb
     
     ax_dist.plot(x, pdf, color=colors[i], linewidth=1)
     
@@ -250,6 +250,8 @@ for i, (filename) in enumerate(dat_files):
 ax_dist.set_xlabel(r'Diameter [µm]')
 ax_dist.set_ylabel(r'$P(d)$ [µm$^{-1}$]')
 ax_dist.legend(framealpha=0)
+# ax_dist.set_xscale('log')
+
 # ax_dist.set_xlim(0, 12)
 
 axins.set_xscale('log')
@@ -283,6 +285,11 @@ axins.text(x[5], power_law[1], fr"$c^{{{slope:.2f}}}$", color='r')
 
 for i in range(len(diams)):
     axins.errorbar(wtpcs[i], diams[i], yerr=stedvs[i], capsize=1, ecolor='k', lw=0.5, zorder=-10)
+    # axins.scatter(wtpcs[i], stedvs[i]/diams[i], color=colors[i], s=6, marker='s')
+    
+# axins.set_ylabel(r'$\sigma/d$')
+# axins.set_ylim(0, 1)
+# axins.axhline(0.3, 0, 1, color='k', lw=0.5, ls='--', alpha=0.7)
 
 
 # fig.savefig(r'E:\Semester 5\documents_produced\paper_repulsive_fillers\figures\microscopy_size_dist.pdf',dpi=300, bbox_inches = "tight")
