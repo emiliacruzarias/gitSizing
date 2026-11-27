@@ -75,7 +75,7 @@ gs1 = gridspec.GridSpecFromSubplotSpec(2, 2, subplot_spec=gs[0, 0], wspace=0.05,
 
 ax_dist = fig.add_subplot(gs[0, 1])
 
-axins = ax_dist.inset_axes([0.65, 0.6, 0.3, 0.3])
+axins = ax_dist.inset_axes([0.6, 0.55, 0.35, 0.35])
 
 axins.set_xlabel(r'$c $ [wt\%]')
 axins.set_ylabel(r'$\langle d \rangle$ [µm]')
@@ -208,7 +208,7 @@ for i, (filename) in enumerate(dat_files):
     axs[i].imshow(filtered_image, cmap=plt.cm.gray)
 
     for cx, cy, r in zip(valid_centers_x, valid_centers_y, valid_radii):
-        circle = plt.Circle((cx, cy), r, color='red', fill=False, linewidth=0.5, alpha=0.2)
+        circle = plt.Circle((cx, cy), r, color='red', fill=False, linewidth=0.5, alpha=0.3)
         axs[i].add_patch(circle)
     
     ############ plotting the size distribution
@@ -219,37 +219,45 @@ for i, (filename) in enumerate(dat_files):
     ######### lognorm distribution fit 
     shape, loc, scale = lognorm.fit(diameters, floc=0)
     pdf = lognorm.pdf(x, shape, loc, scale)
-    mu = np.log(scale)  ## log x normally distributed with mean mu and ariance sigma sq 
-    std = np.sqrt((np.exp(shape**2)-1)*np.exp(2*mu + shape**2))
+    
+    
+    mu = np.log(scale)  # Mean in log-space (unitless, NOT in µm)
+    mean_d = np.exp(mu + 0.5 * shape**2)  # Arithmetic mean in µm
+    median_d = scale  # Median (geometric mean) in µm
+    std_d = np.sqrt((np.exp(shape**2) - 1) * np.exp(2 * mu + shape**2))  # Std dev in µm
+    
     ax_dist.plot(x, pdf, color=colors[i], linewidth=1)
     
     counts, bins, patches = ax_dist.hist(
         diameters,
-        bins= 10,# len(radius/10) round up fill=False, histtype="step", stacked=True,
+        bins='auto', 
+        histtype='stepfilled', 
+        # bins= 10,# len(radius/10) round up fill=False, histtype="step", stacked=True,
         color=colors[i],
         # stacked=True,
         density=True,
-        alpha=0.7,
-        edgecolor='white',
+        alpha=0.5,
+        # edgecolor='white',
         # label= rf'$c =$ {wt_percent:.2f} wt \%, $\bar{{D}}$ ={mu:.2f} µm, $\sigma$ ={std:.2f} µm' 
     )
     
-    axins.scatter(wt_percent, mu, color=colors[i], marker='s', s=5)
+    axins.scatter(wt_percent, mean_d, color=colors[i], marker='s', s=5)
     wtpcs.append(wt_percent)
-    diams.append(mu)  
-    stedvs.append(std)
+    diams.append(mean_d)  
+    stedvs.append(std_d)
     
 #########  plot settings ############
 ax_dist.set_xlabel(r'Diameter [µm]')
-ax_dist.set_ylabel(r'$P(d)$')
+ax_dist.set_ylabel(r'$P(d)$ [µm$^{-1}$]')
 ax_dist.legend(framealpha=0)
-ax_dist.set_xlim(0, 12)
+# ax_dist.set_xlim(0, 12)
 
 axins.set_xscale('log')
 axins.set_yscale('log')
-# axins.yaxis.set_minor_formatter(ScalarFormatter())
-
-axins.set_ylim(7e-1, 2e0)
+axins.yaxis.set_minor_formatter(ScalarFormatter())
+axins.set_yticks([3, 5], minor=True)
+axins.set_xlim(0.5e-1, 2e0)
+axins.set_ylim(2, 10)
 
 ### fitting the power law for size vs. concentration
 from sklearn.linear_model import LinearRegression
@@ -267,13 +275,14 @@ r2 = reg.score(conc_log, diam_log)
 slope = reg.coef_[0]
 intercept = reg.intercept_
 
-x = np.linspace(0.1, 1, 50)
+x = np.linspace(0.05, 2.5, 50)
 power_law = 10**intercept * x**slope
 
 axins.plot(x, power_law, lw=0.5, color='r')
+axins.text(x[5], power_law[1], fr"$c^{{{slope:.2f}}}$", color='r')
 
 for i in range(len(diams)):
-    axins.errorbar(wtpcs[i], diams[i], yerr=np.abs(np.log10(stedvs[i])), capsize=1, ecolor='r', lw=0.5)
+    axins.errorbar(wtpcs[i], diams[i], yerr=stedvs[i], capsize=1, ecolor='k', lw=0.5, zorder=-10)
 
 
 # fig.savefig(r'E:\Semester 5\documents_produced\paper_repulsive_fillers\figures\microscopy_size_dist.pdf',dpi=300, bbox_inches = "tight")
